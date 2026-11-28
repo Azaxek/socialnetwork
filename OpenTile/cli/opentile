@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+# Control OpenTile from the terminal, scripts, Raycast, Alfred, Shortcuts…
+#   opentile focus-right
+#   opentile cycle-width
+#   opentile focus-column 3
+#   opentile settings | reload | pause | resume
+set -euo pipefail
+
+if [[ $# -lt 1 || "$1" == "-h" || "$1" == "--help" ]]; then
+  cat <<USAGE
+usage: opentile <action> [n]
+
+Actions:
+  focus-left focus-right focus-up focus-down focus-first focus-last
+  focus-column <1-9>
+  move-left move-right move-up move-down move-to-first move-to-last
+  cycle-width cycle-width-backward grow-width shrink-width equalize-stack
+  stack unstack full-view snap-back center toggle-float overview
+  focus-next-display focus-previous-display move-to-next-display move-to-previous-display
+  toggle-pause pause resume settings reload
+USAGE
+  exit 0
+fi
+
+url="opentile://$1"
+if [[ $# -ge 2 ]]; then url="$url/$2"; fi
+open -g "$url"

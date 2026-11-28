@@ -1,0 +1,31 @@
+name: OpenTile
+
+on:
+  push:
+    paths: ["OpenTile/**", ".github/workflows/opentile.yml"]
+  pull_request:
+    paths: ["OpenTile/**", ".github/workflows/opentile.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    defaults:
+      run:
+        working-directory: OpenTile
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: Build
+        run: swift build
+      - name: Test
+        run: swift test
+      - name: Build app bundle
+        run: scripts/build-app.sh --universal
+      - name: Zip
+        run: cd build && ditto -c -k --keepParent OpenTile.app OpenTile.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenTile.app
+          path: OpenTile/build/OpenTile.zip
