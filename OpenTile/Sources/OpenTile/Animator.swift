@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import TileCore
 
 /// Moves windows to their target frames, gliding the ones you can see.
