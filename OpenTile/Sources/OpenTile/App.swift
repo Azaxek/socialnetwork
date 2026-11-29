@@ -95,7 +95,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Writes `diagnostics.json` next to the config file.
     private func writeDiagnostics() {
         let url = AppPaths.supportDirectory.appendingPathComponent("diagnostics.json")
-        let info = manager.diagnostics()
+        var info = manager.diagnostics()
+        info["hotkeyFailures"] = Dictionary(uniqueKeysWithValues: hotkeys.failures.map { ($0.key.rawValue, $0.value) })
+        info["registeredShortcuts"] = store.config.effectiveShortcuts.count
         guard JSONSerialization.isValidJSONObject(info),
               let data = try? JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys])
         else { return }

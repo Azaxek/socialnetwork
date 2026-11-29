@@ -118,7 +118,10 @@ final class WindowManager: NSObject {
 
     private func observer(for app: NSRunningApplication) -> AppObserver? {
         let pid = app.processIdentifier
-        if let o = observers[pid] { return o }
+        if let o = observers[pid] {
+            if !o.isRegistered { o.registerAppNotifications() }
+            return o
+        }
         guard let o = AppObserver(app: app, onEvent: { [weak self] obs, name, element in
             self?.handle(obs, name, element)
         }) else { return nil }
@@ -178,7 +181,7 @@ final class WindowManager: NSObject {
             saved: saved
         )
         for c in ordered {
-            adopt(c.window, app: c.app, frame: c.frame, focus: false, atEnd: true)
+            adopt(c.window, app: c.app, frame: c.frame, focus: false, at: Int.max)
         }
         // Focus whatever the user is working in.
         if let front = NSWorkspace.shared.frontmostApplication, let obs = observers[front.processIdentifier],
@@ -196,34 +199,51 @@ final class WindowManager: NSObject {
         guard isRunning, !isPaused else { return }
         displays = Display.all()
         var seen = Set<WindowID>()
-        for c in candidates() {
+        // New windows found in one scan go after the focused window, in screen order.
+        var nextIndex: [CGDirectDisplayID: Int] = [:]
+        for c in candidates().sorted(by: { $0.frame.x < $1.frame.x }) {
             seen.insert(c.window.id)
-            if tracked[c.window.id] == nil {
-                adopt(c.window, app: c.app, frame: c.frame, focus: false, atEnd: false)
+            guard tracked[c.window.id] == nil else { continue }
+            let displayID = (activeDisplay ?? display(for: c.frame))?.id ?? activeDisplayID
+            let strip = strips[displayID] ?? Strip()
+            let index = nextIndex[displayID] ?? (strip.isEmpty ? 0 : strip.focusedColumn + 1)
+            let before = strip.columns.count
+            adopt(c.window, app: c.app, frame: c.frame, focus: false, at: index)
+            if (strips[displayID]?.columns.count ?? 0) > before {
+                nextIndex[displayID] = index + 1
             }
         }
         for id in Array(tracked.keys) where !seen.contains(id) {
             forget(id)
         }
+        // Follow the window the user is actually in.
+        if let id = frontmostWindowID, let t = tracked[id], !t.floating, var strip = strips[t.displayID] {
+            strip.focus(id)
+            strips[t.displayID] = strip
+            activeDisplayID = t.displayID
+        }
         relayoutAll(animated: true)
     }
 
-    private func adopt(_ window: AXWindow, app: AppObserver, frame: Rect, focus: Bool, atEnd: Bool) {
+    /// Starts tracking a window. `index` is where its column goes (nil: after the
+    /// focused column; past the end: at the end).
+    private func adopt(_ window: AXWindow, app: AppObserver, frame: Rect, focus: Bool, at index: Int?) {
         guard tracked[window.id] == nil else { return }
         let rule = config.rule(bundleID: app.bundleID, title: window.title)
-        let display = self.display(for: frame) ?? activeDisplay
+        let display = index == Int.max ? (self.display(for: frame) ?? activeDisplay)
+                                       : (activeDisplay ?? self.display(for: frame))
         guard let display else { return }
 
         tracked[window.id] = Tracked(window: window, bundleID: app.bundleID, appName: app.appName,
                                      displayID: display.id, floating: rule?.behavior == .float)
         app.watch(window: window.element)
         if rule?.behavior != .float {
-            insert(window.id, into: display, naturalWidth: frame.width, rule: rule, focus: focus, atEnd: atEnd)
+            insert(window.id, into: display, naturalWidth: frame.width, rule: rule, focus: focus, at: index)
         }
     }
 
     private func insert(_ id: WindowID, into display: Display, naturalWidth: Double, rule: AppRule?,
-                        focus: Bool, atEnd: Bool) {
+                        focus: Bool, at index: Int? = nil, atEnd: Bool = false) {
         var strip = strips[display.id] ?? Strip()
         let viewportWidth = display.visible.width
         let width: Double
@@ -241,7 +261,8 @@ final class WindowManager: NSObject {
            }) {
             strip.insertIntoColumn(column, window: id, heightFraction: rule?.stackHeight, focus: focus)
         } else {
-            strip.insertColumn(window: id, width: width, at: atEnd ? strip.columns.count : nil, focus: focus)
+            let position = atEnd ? strip.columns.count : index.map { min($0, strip.columns.count) }
+            strip.insertColumn(window: id, width: width, at: position, focus: focus)
         }
         strips[display.id] = strip
         tracked[id]?.displayID = display.id
@@ -296,7 +317,7 @@ final class WindowManager: NSObject {
                                 displayID: display.id, floating: rule?.behavior == .float)
         app.watch(window: element)
         guard rule?.behavior != .float else { return }
-        insert(w.id, into: display, naturalWidth: frame.width, rule: rule, focus: true, atEnd: false)
+        insert(w.id, into: display, naturalWidth: frame.width, rule: rule, focus: true)
         relayout(display.id, animated: true)
     }
 
@@ -370,6 +391,7 @@ final class WindowManager: NSObject {
         // Apps create their first window a little after launching.
         after(0.5) { [weak self] in self?.sync() }
         after(1.5) { [weak self] in self?.sync() }
+        after(4.0) { [weak self] in self?.sync() }
     }
 
     @objc private func appTerminated(_ note: Notification) {
@@ -440,7 +462,7 @@ final class WindowManager: NSObject {
         strips[displayID] = strip
 
         let frames = LayoutEngine.frames(for: strip, viewport: display.visible, settings: config.layout,
-                                         parking: display.parking(among: displays))
+                                         parking: display.parking(among: displays)).mapValues(\.rounded)
         let targets: [(AXWindow, Rect)] = frames.compactMap { id, frame in
             tracked[id].map { ($0.window, frame) }
         }
@@ -681,7 +703,7 @@ final class WindowManager: NSObject {
         for d in displays {
             let strip = strips[d.id] ?? Strip()
             let planned = LayoutEngine.frames(for: strip, viewport: d.visible, settings: config.layout,
-                                              parking: d.parking(among: displays))
+                                              parking: d.parking(among: displays)).mapValues(\.rounded)
             let columns: [[String: Any]] = strip.columns.map { col in
                 [
                     "width": col.width,
@@ -713,7 +735,27 @@ final class WindowManager: NSObject {
         let floating: [[String: Any]] = tracked.values.filter(\.floating).map {
             ["id": $0.window.id, "app": $0.appName, "title": $0.window.title, "actual": rect($0.window.frame)]
         }
+        let onScreen = onScreenWindowIDs()
+        var everything: [[String: Any]] = []
+        for app in regularApps {
+            guard let obs = observers[app.processIdentifier] else { continue }
+            for element in obs.windows {
+                let w = AXWindow(element: element, pid: obs.pid)
+                everything.append([
+                    "app": obs.appName,
+                    "id": w.map { $0.id as Any } ?? NSNull(),
+                    "title": AX.string(element, kAXTitleAttribute) ?? "",
+                    "role": AX.string(element, kAXRoleAttribute) ?? "",
+                    "subrole": AX.string(element, kAXSubroleAttribute) ?? "",
+                    "tileable": w?.isTileable ?? false,
+                    "onScreen": w.map { onScreen.contains($0.id) } ?? false,
+                    "tracked": w.map { tracked[$0.id] != nil } ?? false,
+                    "hidden": app.isHidden,
+                ])
+            }
+        }
         return [
+            "allWindows": everything,
             "running": isRunning,
             "paused": isPaused,
             "trusted": AX.isTrusted(prompt: false),

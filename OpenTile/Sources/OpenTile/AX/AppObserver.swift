@@ -41,12 +41,25 @@ final class AppObserver {
         var created: AXObserver?
         guard AXObserverCreate(pid, appObserverCallback, &created) == .success, let created else { return nil }
         observer = created
-
-        let refcon = Unmanaged.passUnretained(self).toOpaque()
-        for name in Self.appNotifications {
-            AXObserverAddNotification(created, appElement, name as CFString, refcon)
-        }
         CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(created), .defaultMode)
+        registerAppNotifications()
+    }
+
+    /// Whether the app accepted our notification requests. Apps that are still
+    /// launching refuse them, so `WindowManager` retries until this is true.
+    private(set) var isRegistered = false
+
+    @discardableResult
+    func registerAppNotifications() -> Bool {
+        guard let observer, !isRegistered else { return isRegistered }
+        let refcon = Unmanaged.passUnretained(self).toOpaque()
+        var ok = true
+        for name in Self.appNotifications {
+            let result = AXObserverAddNotification(observer, appElement, name as CFString, refcon)
+            if result != .success && result != .notificationAlreadyRegistered { ok = false }
+        }
+        isRegistered = ok
+        return ok
     }
 
     fileprivate func dispatch(_ name: String, _ element: AXUIElement) {

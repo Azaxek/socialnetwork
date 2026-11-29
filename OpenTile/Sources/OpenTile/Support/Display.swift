@@ -66,6 +66,11 @@ extension Rect {
         self.init(x: Double(r.origin.x), y: Double(r.origin.y), width: Double(r.size.width), height: Double(r.size.height))
     }
 
+    /// Whole points — what macOS stores for window frames anyway.
+    var rounded: Rect {
+        Rect(x: x.rounded(), y: y.rounded(), width: width.rounded(), height: height.rounded())
+    }
+
     var cgRect: CGRect {
         CGRect(x: x, y: y, width: width, height: height)
     }
