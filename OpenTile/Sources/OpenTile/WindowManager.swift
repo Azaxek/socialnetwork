@@ -668,6 +668,61 @@ final class WindowManager: NSObject {
         return strip.focusedColumn + 1
     }
 
+    // MARK: Diagnostics
+
+    /// Everything OpenTile believes, next to what macOS reports — for bug reports
+    /// and automated testing (`opentile://dump`).
+    func diagnostics() -> [String: Any] {
+        func rect(_ r: Rect?) -> Any {
+            guard let r else { return NSNull() }
+            return [r.x, r.y, r.width, r.height].map { ($0 * 10).rounded() / 10 }
+        }
+        var displayInfo: [[String: Any]] = []
+        for d in displays {
+            let strip = strips[d.id] ?? Strip()
+            let planned = LayoutEngine.frames(for: strip, viewport: d.visible, settings: config.layout,
+                                              parking: d.parking(among: displays))
+            let columns: [[String: Any]] = strip.columns.map { col in
+                [
+                    "width": col.width,
+                    "focusedRow": col.focusedRow,
+                    "windows": col.windows.map { id -> [String: Any] in
+                        let t = tracked[id]
+                        return [
+                            "id": id,
+                            "app": t?.appName ?? "?",
+                            "title": t?.window.title ?? "?",
+                            "planned": rect(planned[id]),
+                            "actual": rect(t?.window.frame),
+                        ]
+                    },
+                ]
+            }
+            displayInfo.append([
+                "id": d.id,
+                "frame": rect(d.frame),
+                "visible": rect(d.visible),
+                "active": d.id == activeDisplayID,
+                "focusedColumn": strip.focusedColumn,
+                "focusedWindow": strip.focusedWindow.map { $0 as Any } ?? NSNull(),
+                "scrollOffset": strip.scrollOffset,
+                "fullView": strip.fullView.map { $0 as Any } ?? NSNull(),
+                "columns": columns,
+            ])
+        }
+        let floating: [[String: Any]] = tracked.values.filter(\.floating).map {
+            ["id": $0.window.id, "app": $0.appName, "title": $0.window.title, "actual": rect($0.window.frame)]
+        }
+        return [
+            "running": isRunning,
+            "paused": isPaused,
+            "trusted": AX.isTrusted(prompt: false),
+            "frontmostWindow": frontmostWindowID.map { $0 as Any } ?? NSNull(),
+            "displays": displayInfo,
+            "floating": floating,
+        ]
+    }
+
     // MARK: Persistence
 
     private func scheduleSave() {

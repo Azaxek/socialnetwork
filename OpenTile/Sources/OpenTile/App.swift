@@ -80,6 +80,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "reload", "reload-config": store.reload()
         case "pause": manager.setPaused(true)
         case "resume": manager.setPaused(false)
+        case "dump", "debug-dump": writeDiagnostics()
+        case "sync": manager.sync()
         case "focus-column", "column":
             if let n = parts.dropFirst().first.flatMap({ Int($0) }) ?? queryInt(url, "n"),
                let action = Action(rawValue: "focusColumn\(n)") {
@@ -88,6 +90,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         default:
             if let action = Action(loose: name) { manager.perform(action) }
         }
+    }
+
+    /// Writes `diagnostics.json` next to the config file.
+    private func writeDiagnostics() {
+        let url = AppPaths.supportDirectory.appendingPathComponent("diagnostics.json")
+        let info = manager.diagnostics()
+        guard JSONSerialization.isValidJSONObject(info),
+              let data = try? JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys])
+        else { return }
+        try? data.write(to: url, options: .atomic)
     }
 
     private func queryInt(_ url: URL, _ name: String) -> Int? {

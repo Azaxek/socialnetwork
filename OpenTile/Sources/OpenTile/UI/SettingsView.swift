@@ -105,8 +105,14 @@ private struct LookSettings: View {
                               format: { String(format: "%.1f s", $0) })
             }
             Section("Animation") {
-                Toggle("Glide windows into place", isOn: $store.config.animation.enabled)
-                LabeledSlider(title: "Duration", value: $store.config.animation.duration, range: 0.08...0.5,
+                Toggle("Glide windows into place", isOn: Binding(
+                    get: { store.config.animation.enabled },
+                    set: { store.config.animation.enabled = $0 }
+                ))
+                LabeledSlider(title: "Duration", value: Binding(
+                    get: { store.config.animation.duration },
+                    set: { store.config.animation.duration = $0 }
+                ), range: 0.08...0.5,
                               format: { "\(Int(($0 * 1000).rounded())) ms" })
                     .disabled(!store.config.animation.enabled)
             }
