@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Resources/Logo/logo.png" width="160" alt="OpenTile logo">
+</p>
+
 # OpenTile
 
 **Free and open source (MIT)** · macOS 13 Ventura and later

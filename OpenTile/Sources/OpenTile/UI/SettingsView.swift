@@ -385,7 +385,7 @@ private struct AboutSettings: View {
 
     var body: some View {
         VStack(spacing: 14) {
-            Image(systemName: "rectangle.split.3x1").font(.system(size: 48)).foregroundStyle(.tint)
+            Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
             Text("OpenTile").font(.largeTitle.weight(.semibold))
             Text("A free, open-source scrolling window manager for macOS.")
                 .foregroundStyle(.secondary)
