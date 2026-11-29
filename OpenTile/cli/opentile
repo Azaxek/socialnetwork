@@ -18,6 +18,7 @@ Actions:
   stack unstack full-view snap-back center toggle-float overview
   focus-next-display focus-previous-display move-to-next-display move-to-previous-display
   toggle-pause pause resume settings reload
+  launch-at-login on|off
 USAGE
   exit 0
 fi

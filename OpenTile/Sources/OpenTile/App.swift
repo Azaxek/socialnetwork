@@ -81,6 +81,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         case "pause": manager.setPaused(true)
         case "resume": manager.setPaused(false)
         case "dump", "debug-dump": writeDiagnostics()
+        case "launch-at-login", "login":
+            let value = parts.dropFirst().first?.lowercased() ?? "on"
+            LoginItem.set(value != "off" && value != "false" && value != "0")
+            statusItem?.update()
         case "sync": manager.sync()
         case "focus-column", "column":
             if let n = parts.dropFirst().first.flatMap({ Int($0) }) ?? queryInt(url, "n"),
@@ -98,6 +102,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var info = manager.diagnostics()
         info["hotkeyFailures"] = Dictionary(uniqueKeysWithValues: hotkeys.failures.map { ($0.key.rawValue, $0.value) })
         info["registeredShortcuts"] = store.config.effectiveShortcuts.count
+        info["launchAtLogin"] = LoginItem.isEnabled
+        info["bundlePath"] = Bundle.main.bundlePath
         guard JSONSerialization.isValidJSONObject(info),
               let data = try? JSONSerialization.data(withJSONObject: info, options: [.prettyPrinted, .sortedKeys])
         else { return }

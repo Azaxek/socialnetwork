@@ -73,6 +73,7 @@ open -g opentile://focus-right
 open -g opentile://cycle-width
 open -g opentile://focus-column/3
 open -g opentile://settings        # also: reload, pause, resume
+open -g opentile://launch-at-login/on
 
 cli/opentile move-to-next-display   # thin wrapper around the URL scheme
 ```
