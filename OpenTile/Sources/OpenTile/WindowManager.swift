@@ -31,6 +31,9 @@ final class WindowManager: NSObject {
     private var resizeTimer: Timer?
     private var gestureEndTimer: Timer?
     private var saveTimer: Timer?
+    private var ringCheckTimer: Timer?
+    /// The frames most recently laid out, for drawing the focus ring.
+    private var lastFrames: [WindowID: Rect] = [:]
     /// Width each window had the last time it was in a row (restored if it comes back).
     private var rememberedWidths: [WindowID: Double] = [:]
 
@@ -273,6 +276,7 @@ final class WindowManager: NSObject {
         removeFromStrip(id, displayID: t.displayID)
         animator.forget(id)
         pendingResizes.remove(id)
+        lastFrames[id] = nil
     }
 
     private func removeFromStrip(_ id: WindowID, displayID: CGDirectDisplayID) {
@@ -405,10 +409,16 @@ final class WindowManager: NSObject {
     }
 
     @objc private func appActivated(_ note: Notification) {
-        guard !isPaused,
-              let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+        guard !isPaused else { return }
+        // Some apps hide their windows instead of closing them when they lose focus
+        // (no notification for that), so look again shortly.
+        after(0.3) { [weak self] in self?.sync() }
+        guard let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
               let obs = observers[app.processIdentifier] ?? observer(for: app),
-              let el = obs.focusedWindow, let id = AX.windowID(of: el) else { return }
+              let el = obs.focusedWindow, let id = AX.windowID(of: el) else {
+            updateRing(animated: false)
+            return
+        }
         focusChanged(to: id)
     }
 
@@ -470,12 +480,10 @@ final class WindowManager: NSObject {
         animator.apply(targets, animated: animated && config.animation.enabled,
                        duration: config.animation.duration, visibleAreas: displays.map(\.frame))
 
-        if let focused = strip.focusedWindow, let frame = frames[focused], displayID == activeDisplayID {
-            if strip.fullView == focused { tracked[focused]?.window.raise() }
-            focusRing.show(around: frame, of: focused, settings: config.focusRing,
-                           animated: animated && config.animation.enabled)
-        } else if displayID == activeDisplayID {
-            focusRing.hide()
+        lastFrames.merge(frames) { $1 }
+        if displayID == activeDisplayID {
+            if let focused = strip.focusedWindow, strip.fullView == focused { tracked[focused]?.window.raise() }
+            updateRing(animated: animated && config.animation.enabled)
         }
         if showMinimap && config.minimap.enabled && strip.columns.count > 1 {
             minimap.show(strip: strip, display: display, settings: config.layout,
@@ -496,7 +504,35 @@ final class WindowManager: NSObject {
     /// The focused window comes to the front a moment after we ask; put the ring back on top of it.
     private func restackRing(above id: WindowID) {
         focusRing.restack(above: id)
-        after(0.12) { [weak self] in self?.focusRing.restack(above: id) }
+        after(0.15) { [weak self] in
+            self?.focusRing.restack(above: id)
+            self?.updateRing(animated: true)
+        }
+    }
+
+    /// The ring only outlines a window of the row while that window really has
+    /// keyboard focus — not after you click the desktop or another app.
+    private func updateRing(animated: Bool) {
+        guard !isPaused, let id = strips[activeDisplayID]?.focusedWindow, let frame = lastFrames[id] else {
+            focusRing.hide()
+            return
+        }
+        if id == frontmostWindowID {
+            ringCheckTimer?.invalidate()
+            focusRing.show(around: frame, of: id, settings: config.focusRing, animated: animated)
+        } else {
+            // Focus may still be on its way to this window; decide shortly.
+            restartTimer(&ringCheckTimer, 0.25, #selector(ringCheck))
+        }
+    }
+
+    @objc private func ringCheck() {
+        guard !isPaused, let id = strips[activeDisplayID]?.focusedWindow, id == frontmostWindowID,
+              let frame = lastFrames[id] else {
+            focusRing.hide()
+            return
+        }
+        focusRing.show(around: frame, of: id, settings: config.focusRing, animated: false)
     }
 
     func focus(window id: WindowID) {
