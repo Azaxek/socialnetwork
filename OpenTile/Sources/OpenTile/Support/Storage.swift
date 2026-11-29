@@ -59,7 +59,15 @@ final class ConfigStore: ObservableObject {
             return
         }
         do {
-            let loaded = try Config.decode(Data(contentsOf: url))
+            var loaded = try Config.decode(Data(contentsOf: url))
+            let migrationKey = "migratedRingColorToAccent"
+            if !UserDefaults.standard.bool(forKey: migrationKey) {
+                UserDefaults.standard.set(true, forKey: migrationKey)
+                if loaded.focusRing.color.uppercased() == FocusRingSettings.legacyDefaultColor {
+                    loaded.focusRing.color = "accent"
+                    if loaded.focusRing.width == 4 { loaded.focusRing.width = 3 }
+                }
+            }
             loadError = nil
             if loaded != config { config = loaded }
         } catch {

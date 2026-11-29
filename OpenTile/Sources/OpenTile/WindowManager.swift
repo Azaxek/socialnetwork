@@ -349,6 +349,7 @@ final class WindowManager: NSObject {
         let changed = strip.focus(id)
         strips[t.displayID] = strip
         relayout(t.displayID, animated: true, showMinimap: changed)
+        restackRing(above: id)
     }
 
     private func windowMovedOrResized(_ element: AXUIElement) {
@@ -471,13 +472,14 @@ final class WindowManager: NSObject {
 
         if let focused = strip.focusedWindow, let frame = frames[focused], displayID == activeDisplayID {
             if strip.fullView == focused { tracked[focused]?.window.raise() }
-            focusRing.show(around: frame, settings: config.focusRing, animated: animated && config.animation.enabled)
+            focusRing.show(around: frame, of: focused, settings: config.focusRing,
+                           animated: animated && config.animation.enabled)
         } else if displayID == activeDisplayID {
             focusRing.hide()
         }
         if showMinimap && config.minimap.enabled && strip.columns.count > 1 {
             minimap.show(strip: strip, display: display, settings: config.layout,
-                         accent: NSColor(hex: config.focusRing.color) ?? .systemOrange,
+                         accent: NSColor.configured(config.focusRing.color),
                          duration: config.minimap.duration)
         }
         scheduleSave()
@@ -488,6 +490,13 @@ final class WindowManager: NSObject {
     private func focusStripWindow(on displayID: CGDirectDisplayID) {
         guard let id = strips[displayID]?.focusedWindow, let t = tracked[id] else { return }
         t.window.focus()
+        restackRing(above: id)
+    }
+
+    /// The focused window comes to the front a moment after we ask; put the ring back on top of it.
+    private func restackRing(above id: WindowID) {
+        focusRing.restack(above: id)
+        after(0.12) { [weak self] in self?.focusRing.restack(above: id) }
     }
 
     func focus(window id: WindowID) {
@@ -499,6 +508,7 @@ final class WindowManager: NSObject {
         }
         relayout(t.displayID, animated: true)
         t.window.focus()
+        restackRing(above: id)
     }
 
     // MARK: Gestures
@@ -754,7 +764,19 @@ final class WindowManager: NSObject {
                 ])
             }
         }
+        var zOrder: [[String: Any]] = []
+        if let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+            as? [[String: Any]] {
+            for entry in list where (entry[kCGWindowLayer as String] as? Int) == 0 {
+                zOrder.append([
+                    "id": entry[kCGWindowNumber as String] as? Int ?? 0,
+                    "owner": entry[kCGWindowOwnerName as String] as? String ?? "",
+                ])
+            }
+        }
         return [
+            "ringWindow": focusRing.windowNumber,
+            "zOrder": Array(zOrder.prefix(12)),
             "allWindows": everything,
             "running": isRunning,
             "paused": isPaused,

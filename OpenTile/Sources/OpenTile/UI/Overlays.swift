@@ -29,12 +29,18 @@ final class FocusRing {
     private let view = RingView()
 
     init() {
+        // Normal window level, ordered right above the focused window: anything you
+        // open on top of that window (System Settings, a dialog…) covers the ring too.
+        panel.level = .normal
         panel.contentView = view
     }
 
-    func show(around frame: Rect, settings: FocusRingSettings, animated: Bool) {
+    /// The ring's own window number, for diagnostics.
+    var windowNumber: Int { panel.windowNumber }
+
+    func show(around frame: Rect, of windowID: WindowID, settings: FocusRingSettings, animated: Bool) {
         guard settings.enabled else { return hide() }
-        view.color = NSColor(hex: settings.color) ?? .systemOrange
+        view.color = NSColor.configured(settings.color)
         view.lineWidth = settings.width
         view.cornerRadius = settings.cornerRadius
         view.needsDisplay = true
@@ -49,7 +55,13 @@ final class FocusRing {
         } else {
             panel.setFrame(target, display: true)
         }
-        panel.orderFrontRegardless()
+        panel.order(.above, relativeTo: Int(windowID))
+    }
+
+    /// Re-stack the ring above its window (after that window was raised).
+    func restack(above windowID: WindowID) {
+        guard panel.isVisible else { return }
+        panel.order(.above, relativeTo: Int(windowID))
     }
 
     func hide() {
@@ -64,9 +76,15 @@ private final class RingView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let rect = bounds.insetBy(dx: lineWidth / 2, dy: lineWidth / 2)
-        let path = NSBezierPath(roundedRect: rect, xRadius: cornerRadius + lineWidth / 2, yRadius: cornerRadius + lineWidth / 2)
+        let radius = cornerRadius + lineWidth / 2
+        // A soft halo under a crisp, slightly translucent line.
+        let halo = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
+        halo.lineWidth = lineWidth + 3
+        color.withAlphaComponent(0.18).setStroke()
+        halo.stroke()
+        let path = NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius)
         path.lineWidth = lineWidth
-        color.setStroke()
+        color.withAlphaComponent(0.9).setStroke()
         path.stroke()
     }
 }

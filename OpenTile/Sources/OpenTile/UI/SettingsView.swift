@@ -90,10 +90,16 @@ private struct LookSettings: View {
             }
             Section("Focus ring") {
                 Toggle("Outline the focused window", isOn: $store.config.focusRing.enabled)
-                ColorPicker("Colour", selection: Binding(
-                    get: { Color(nsColor: NSColor(hex: store.config.focusRing.color) ?? .systemOrange) },
-                    set: { store.config.focusRing.color = NSColor($0).hexString }
-                ), supportsOpacity: false)
+                Toggle("Match the macOS accent colour", isOn: Binding(
+                    get: { store.config.focusRing.color.lowercased() == "accent" },
+                    set: { store.config.focusRing.color = $0 ? "accent" : NSColor.controlAccentColor.hexString }
+                ))
+                if store.config.focusRing.color.lowercased() != "accent" {
+                    ColorPicker("Colour", selection: Binding(
+                        get: { Color(nsColor: NSColor.configured(store.config.focusRing.color)) },
+                        set: { store.config.focusRing.color = NSColor($0).hexString }
+                    ), supportsOpacity: false)
+                }
                 LabeledSlider(title: "Thickness", value: $store.config.focusRing.width, range: 1...10,
                               format: { "\(Int($0)) pt" })
                 LabeledSlider(title: "Corner radius", value: $store.config.focusRing.cornerRadius, range: 0...24,

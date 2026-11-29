@@ -34,9 +34,13 @@ extension LayoutSettings: Codable {
 }
 
 public struct FocusRingSettings: Codable, Equatable, Sendable {
+    /// The orange default used by OpenTile 0.1; migrated to `accent`.
+    public static let legacyDefaultColor = "#E8774A"
+
     public var enabled = true
-    public var color = "#E8774A"
-    public var width = 4.0
+    /// "accent" follows the macOS accent colour; otherwise a hex colour like "#5E9EFF".
+    public var color = "accent"
+    public var width = 3.0
     public var cornerRadius = 12.0
 
     public init() {}

@@ -77,6 +77,12 @@ extension Rect {
 }
 
 extension NSColor {
+    /// A colour from the config: "accent" (the macOS accent colour) or a hex string.
+    static func configured(_ value: String) -> NSColor {
+        if value.lowercased() == "accent" { return .controlAccentColor }
+        return NSColor(hex: value) ?? .controlAccentColor
+    }
+
     convenience init?(hex: String) {
         var s = hex.trimmingCharacters(in: .whitespacesAndNewlines)
         if s.hasPrefix("#") { s.removeFirst() }
@@ -90,7 +96,7 @@ extension NSColor {
     }
 
     var hexString: String {
-        guard let c = usingColorSpace(.sRGB) else { return "#E8774A" }
+        guard let c = usingColorSpace(.sRGB) else { return "#0A84FF" }
         let r = Int((c.redComponent * 255).rounded())
         let g = Int((c.greenComponent * 255).rounded())
         let b = Int((c.blueComponent * 255).rounded())

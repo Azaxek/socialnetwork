@@ -25,7 +25,7 @@ final class OverviewController {
         guard !data.columns.isEmpty, let display = manager.activeDisplay else { return }
         model.columns = data.columns
         model.selected = data.focused
-        model.accent = Color(nsColor: NSColor(hex: manager.config.focusRing.color) ?? .systemOrange)
+        model.accent = Color(nsColor: NSColor.configured(manager.config.focusRing.color))
         model.onPick = { [weak self] id in self?.pick(id) }
 
         let panel = self.panel ?? makePanel()

@@ -25,7 +25,7 @@ along the row with a shortcut or a swipe. Think PaperWM or niri, as a native Mac
 | **Full view** | ⌃⌥ Z grows the focused window to the whole screen; press again and it slides back into its spot |
 | **Snap back** | ⌃⌥ E puts back windows that an app moved or resized by itself |
 | **Spacing** | Gaps between windows and around the edges, plus how far off-screen windows peek in |
-| **Focus ring** | A coloured outline around the focused window (colour, thickness and radius are up to you) |
+| **Focus ring** | A thin outline in your macOS accent colour around the focused window. It sits just above that window, so anything you open on top covers it. Colour, thickness and radius are adjustable |
 | **Minimap** | A small map of the row at the bottom of the screen while you move around |
 | **Two screens** | One row per display · ⌃⌥ , / . to switch screens · ⌃⌥⇧ , / . to send a window across. Windows never spill onto the neighbouring screen |
 | **App Rules** | Per app: tile, float, or **one column**, where every new window opens under the previous one at a height you choose. Rules can also set a width or match on window title |
@@ -88,7 +88,7 @@ Every action in Settings › Shortcuts has a kebab-case name, such as `focus-lef
   "layout": { "gap": 10, "outerGap": 10, "peek": 12, "scrollMode": "keepVisible" },
   "newWindowWidth": null,                 // null = keep the app's own width, or 0.5 etc.
   "widthPresets": [0.333, 0.5, 0.667, 1],
-  "focusRing": { "enabled": true, "color": "#E8774A", "width": 4, "cornerRadius": 12 },
+  "focusRing": { "enabled": true, "color": "accent", "width": 3, "cornerRadius": 12 },  // or "#5E9EFF"
   "gesture": { "enabled": true, "modifiers": ["ctrl", "opt"], "sensitivity": 1, "invert": false },
   "appRules": [
     { "bundleID": "com.apple.MobileSMS", "appName": "Messages", "behavior": "stack", "stackHeight": 0.5 },
