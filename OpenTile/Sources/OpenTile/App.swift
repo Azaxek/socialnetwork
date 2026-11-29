@@ -24,6 +24,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var overview = OverviewController(manager: manager)
     private var statusItem: StatusItemController?
     private var settingsWindow: NSWindow?
+    private var welcomeWindow: NSWindow?
+    private let welcome = WelcomeModel()
     private var permissionTimer: Timer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -33,12 +35,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.manager.config = config
             self.hotkeys.register(config)
+            self.applyAppearance(config.appearance)
             self.statusItem?.update()
         }
         manager.onChange = { [weak self] in self?.statusItem?.update() }
         manager.onOverviewRequested = { [weak self] in self?.overview.toggle() }
         hotkeys.onAction = { [weak self] action in self?.manager.perform(action) }
         hotkeys.register(store.config)
+        manager.onActionPerformed = { [weak self] action in self?.welcome.record(action) }
+        applyAppearance(store.config.appearance)
 
         if AX.isTrusted(prompt: true) {
             manager.start()
@@ -49,6 +54,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             permissionTimer = t
         }
         statusItem?.update()
+
+        // First launch: show the guided setup.
+        let seenKey = "hasSeenWelcome"
+        if !UserDefaults.standard.bool(forKey: seenKey) {
+            UserDefaults.standard.set(true, forKey: seenKey)
+            showWelcome()
+        }
+    }
+
+    private func applyAppearance(_ mode: AppearanceMode) {
+        switch mode {
+        case .automatic: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
+        }
+    }
+
+    /// Guided setup: permission and settings checks, plus a practice list.
+    func showWelcome() {
+        if welcomeWindow == nil {
+            let view = WelcomeView(
+                model: welcome, store: store, hotkeys: hotkeys,
+                openAccessibility: { Permissions.openAccessibilitySettings() },
+                openSettings: { [weak self] in self?.showSettings() },
+                close: { [weak self] in self?.welcomeWindow?.orderOut(nil) }
+            )
+            let window = NSWindow(contentViewController: NSHostingController(rootView: view))
+            window.title = "Welcome to OpenTile"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            welcomeWindow = window
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        welcomeWindow?.makeKeyAndOrderFront(nil)
     }
 
     @objc private func checkPermission() {
@@ -77,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         switch name.lowercased() {
         case "settings", "preferences": showSettings()
+        case "welcome", "setup": showWelcome()
         case "reload", "reload-config": store.reload()
         case "pause": manager.setPaused(true)
         case "resume": manager.setPaused(false)

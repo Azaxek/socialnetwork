@@ -54,6 +54,18 @@ private struct GeneralSettings: View {
                     + "  (edit `widthPresets` in the config file to change)")
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section("Keep space free along the edges") {
+                Text("For a widget strip, a second bar or anything else that should stay visible. Windows in the row stop short of it.")
+                    .font(.caption).foregroundStyle(.secondary)
+                LabeledSlider(title: "Top", value: $store.config.reservedSpace.top, range: 0...300,
+                              format: { "\(Int($0)) pt" })
+                LabeledSlider(title: "Bottom", value: $store.config.reservedSpace.bottom, range: 0...300,
+                              format: { "\(Int($0)) pt" })
+                LabeledSlider(title: "Left", value: $store.config.reservedSpace.left, range: 0...600,
+                              format: { "\(Int($0)) pt" })
+                LabeledSlider(title: "Right", value: $store.config.reservedSpace.right, range: 0...600,
+                              format: { "\(Int($0)) pt" })
+            }
             Section("Slide the row") {
                 Toggle("Scroll with a modifier held to slide the row", isOn: $store.config.gesture.enabled)
                 ModifierPicker(modifiers: $store.config.gesture.modifiers)
@@ -80,6 +92,12 @@ private struct LookSettings: View {
 
     var body: some View {
         Form {
+            Section("OpenTile's windows") {
+                Picker("Appearance", selection: $store.config.appearance) {
+                    ForEach(AppearanceMode.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .pickerStyle(.segmented)
+            }
             Section("Spacing") {
                 LabeledSlider(title: "Between windows", value: $store.config.layout.gap, range: 0...40,
                               format: { "\(Int($0)) pt" })
@@ -136,6 +154,17 @@ private struct ShortcutSettings: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
+                Section {
+                    Picker("Shortcuts start with", selection: $store.config.shortcutPrefix) {
+                        ForEach(Config.prefixChoices, id: \.self) { prefix in
+                            Text(prefix.sorted().map(\.symbol).joined() + "  " + prefixName(prefix)).tag(prefix)
+                        }
+                    }
+                    Text(store.config.shortcutPrefix == [.option]
+                         ? "Heads-up: in text fields ⌥ + arrows also jump by word, so OpenTile will take those keys."
+                         : "Control + Option is a combo almost no app uses, so OpenTile stays out of the way.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 ForEach(Action.Category.allCases, id: \.self) { category in
                     Section(category.rawValue) {
                         ForEach(Action.allCases.filter { $0.category == category }, id: \.self) { action in
@@ -287,6 +316,17 @@ final class ShortcutRecorderModel: ObservableObject {
             delegate.hotkeys.register(delegate.store.config)
         }
     }
+}
+
+private func prefixName(_ prefix: Set<Modifier>) -> String {
+    prefix.sorted().map { m -> String in
+        switch m {
+        case .control: return "Control"
+        case .option: return "Option"
+        case .shift: return "Shift"
+        case .command: return "Command"
+        }
+    }.joined(separator: " + ")
 }
 
 // MARK: - App rules

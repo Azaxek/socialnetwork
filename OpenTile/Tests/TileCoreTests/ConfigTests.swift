@@ -35,6 +35,41 @@ final class ConfigTests: XCTestCase {
         XCTAssertTrue(config.duplicateShortcuts.isEmpty, "\(config.duplicateShortcuts)")
     }
 
+    func testShortcutPrefixes() {
+        for prefix in Config.prefixChoices {
+            var config = Config()
+            config.shortcutPrefix = prefix
+            XCTAssertTrue(config.duplicateShortcuts.isEmpty, "\(prefix): \(config.duplicateShortcuts)")
+            XCTAssertEqual(config.combo(for: .focusLeft)?.modifiers, prefix)
+            XCTAssertEqual(config.combo(for: .moveLeft)?.modifiers, prefix.union([.shift]))
+        }
+        var config = Config()
+        config.shortcutPrefix = [.command, .option]
+        XCTAssertEqual(config.combo(for: .fillScreen)?.stringValue, "opt+cmd+f")
+        // A user's own keys are left alone.
+        config.setCombo(KeyCombo(string: "ctrl+h"), for: .focusLeft)
+        XCTAssertEqual(config.combo(for: .focusLeft)?.stringValue, "ctrl+h")
+    }
+
+    func testReservedSpaceAndAppearanceRoundTrip() throws {
+        var config = Config()
+        config.reservedSpace = Insets(top: 0, left: 0, bottom: 40, right: 120)
+        config.appearance = .dark
+        config.shortcutPrefix = [.option]
+        XCTAssertEqual(try Config.decode(config.encoded()), config)
+        let broken = try Config.decode(Data(#"{"shortcutPrefix": ["shift"], "reservedSpace": {"left": -5, "top": 30}}"#.utf8))
+        XCTAssertEqual(broken.shortcutPrefix, [.control, .option])
+        XCTAssertEqual(broken.reservedSpace, Insets(top: 30))
+    }
+
+    func testRectInset() {
+        let r = Rect(x: 0, y: 25, width: 1440, height: 850)
+        XCTAssertEqual(r.inset(by: Insets(top: 10, left: 0, bottom: 40, right: 100)),
+                       Rect(x: 0, y: 35, width: 1340, height: 800))
+        // Never collapses.
+        XCTAssertEqual(r.inset(by: Insets(left: 5000)).width, 200)
+    }
+
     func testOverridesAndSwitchingOff() {
         var config = Config()
         let combo = KeyCombo(string: "cmd+opt+l")!

@@ -59,7 +59,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
         menu.addItem(pause)
         menu.addItem(.separator())
 
-        for action in [Action.overview, .fullView, .snapBack, .center, .cycleWidth, .stack, .unstack, .toggleFloat] {
+        for action in [Action.overview, .fullView, .fillScreen, .snapBack, .center, .cycleWidth, .stack, .unstack, .toggleFloat] {
             let mi = NSMenuItem(title: action.title, action: #selector(runAction(_:)), keyEquivalent: "")
             mi.target = self
             mi.representedObject = action.rawValue
@@ -70,6 +70,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
         menu.addItem(.separator())
         menu.addItem(item("Settings…", #selector(openSettings), key: ","))
+        menu.addItem(item("Welcome & Setup…", #selector(openWelcome)))
         menu.addItem(item("Open Config File", #selector(openConfig)))
         menu.addItem(item("Reload Config", #selector(reloadConfig)))
         let login = item("Launch at Login", #selector(toggleLogin))
@@ -94,6 +95,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
 
     @objc private func togglePause() { app.manager.perform(.togglePause) }
     @objc private func openSettings() { app.showSettings() }
+    @objc private func openWelcome() { app.showWelcome() }
     @objc private func openConfig() { NSWorkspace.shared.open(AppPaths.configFile) }
     @objc private func reloadConfig() { app.store.reload() }
     @objc private func openAccessibility() { Permissions.openAccessibilitySettings() }

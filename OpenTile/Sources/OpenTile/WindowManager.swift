@@ -74,6 +74,7 @@ final class WindowManager: NSObject {
 
     func stop() {
         saveState()
+        releaseWindows()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         NotificationCenter.default.removeObserver(self)
         gesture.stop()
@@ -88,6 +89,7 @@ final class WindowManager: NSObject {
         guard paused != isPaused else { return }
         isPaused = paused
         if paused {
+            releaseWindows()
             focusRing.hide()
             minimap.hide()
         } else {
@@ -99,6 +101,9 @@ final class WindowManager: NSObject {
     private func configDidChange(from old: Config) {
         applyGestureSettings()
         guard isRunning else { return }
+        if old.reservedSpace != config.reservedSpace {
+            for (id, _) in tracked { animator.invalidate(id) }
+        }
         if old.appRules != config.appRules {
             // Re-evaluate float/tile for every window.
             for (id, t) in tracked {
@@ -248,7 +253,7 @@ final class WindowManager: NSObject {
     private func insert(_ id: WindowID, into display: Display, naturalWidth: Double, rule: AppRule?,
                         focus: Bool, at index: Int? = nil, atEnd: Bool = false) {
         var strip = strips[display.id] ?? Strip()
-        let viewportWidth = display.visible.width
+        let viewportWidth = area(display).width
         let width: Double
         if let fraction = rule?.width ?? config.newWindowWidth {
             width = LayoutEngine.width(forFraction: fraction, viewportWidth: viewportWidth, settings: config.layout)
@@ -376,7 +381,7 @@ final class WindowManager: NSObject {
             let current = strip.columns[loc.column].width
             if abs(frame.width - current) > 2 {
                 strip.setWidth(column: loc.column,
-                               width: LayoutEngine.clampWidth(frame.width, viewportWidth: display.visible.width,
+                               width: LayoutEngine.clampWidth(frame.width, viewportWidth: area(display).width,
                                                               settings: config.layout))
                 strips[t.displayID] = strip
                 animator.invalidate(id)
@@ -447,6 +452,11 @@ final class WindowManager: NSObject {
 
     var activeDisplay: Display? { display(id: activeDisplayID) ?? displays.first }
 
+    /// The part of a display the row may use: its visible area minus reserved space.
+    func area(_ display: Display) -> Rect {
+        display.visible.inset(by: config.reservedSpace)
+    }
+
     func display(id: CGDirectDisplayID) -> Display? { displays.first { $0.id == id } }
 
     private func display(for frame: Rect) -> Display? {
@@ -467,12 +477,12 @@ final class WindowManager: NSObject {
     func relayout(_ displayID: CGDirectDisplayID, animated: Bool, reveal: Bool = true, showMinimap: Bool = true) {
         guard !isPaused, let display = display(id: displayID), var strip = strips[displayID] else { return }
         if reveal {
-            strip.scrollOffset = LayoutEngine.revealOffset(strip, viewportWidth: display.visible.width,
+            strip.scrollOffset = LayoutEngine.revealOffset(strip, viewportWidth: area(display).width,
                                                            settings: config.layout)
         }
         strips[displayID] = strip
 
-        let frames = LayoutEngine.frames(for: strip, viewport: display.visible, settings: config.layout,
+        let frames = LayoutEngine.frames(for: strip, viewport: area(display), settings: config.layout,
                                          parking: display.parking(among: displays)).mapValues(\.rounded)
         let targets: [(AXWindow, Rect)] = frames.compactMap { id, frame in
             tracked[id].map { ($0.window, frame) }
@@ -555,7 +565,7 @@ final class WindowManager: NSObject {
         let sign = config.gesture.invert ? 1.0 : -1.0
         strip.scrollOffset += sign * delta * config.gesture.sensitivity
         // Allow a little rubber-band past either end.
-        let maxOffset = max(0, LayoutEngine.contentWidth(strip, settings: config.layout) - display.visible.width)
+        let maxOffset = max(0, LayoutEngine.contentWidth(strip, settings: config.layout) - area(display).width)
         strip.scrollOffset = min(max(strip.scrollOffset, -120), maxOffset + 120)
         strips[display.id] = strip
         activeDisplayID = display.id
@@ -566,7 +576,7 @@ final class WindowManager: NSObject {
     /// When the swipe ends, the window nearest the middle takes focus and the row settles.
     @objc private func gestureEnded() {
         guard let display = activeDisplay, var strip = strips[display.id],
-              let nearest = LayoutEngine.columnNearestCenter(strip, viewportWidth: display.visible.width,
+              let nearest = LayoutEngine.columnNearestCenter(strip, viewportWidth: area(display).width,
                                                              settings: config.layout) else { return }
         strip.focusColumn(nearest)
         strips[display.id] = strip
@@ -630,7 +640,7 @@ final class WindowManager: NSObject {
         }
 
         guard let display = activeDisplay, var strip = strips[display.id], !strip.isEmpty else { return }
-        let vw = display.visible.width
+        let vw = area(display).width
         let settings = config.layout
         var reveal = true
         var refocus = true
@@ -657,6 +667,9 @@ final class WindowManager: NSObject {
             let step = config.widthStep * vw * (action == .growWidth ? 1 : -1)
             let current = strip.columns[strip.focusedColumn].width
             strip.setFocusedWidth(LayoutEngine.clampWidth(current + step, viewportWidth: vw, settings: settings))
+        case .fillScreen:
+            strip.exitFullView()
+            strip.setFocusedWidth(LayoutEngine.width(forFraction: 1, viewportWidth: vw, settings: settings))
         case .equalizeStack: strip.equalizeFocusedColumn()
         case .stack: strip.stackIntoLeft()
         case .unstack: strip.unstack()
@@ -675,6 +688,26 @@ final class WindowManager: NSObject {
         strips[display.id] = strip
         relayout(display.id, animated: true, reveal: reveal)
         if refocus { focusStripWindow(on: display.id) }
+        onActionPerformed?(action)
+    }
+
+    /// Told about every action that ran (the Welcome window's practice list listens).
+    var onActionPerformed: ((Action) -> Void)?
+
+    /// Brings every window fully back on screen, so pausing or quitting OpenTile
+    /// never leaves windows parked off the edge.
+    func releaseWindows() {
+        for (id, t) in tracked where !t.floating {
+            guard let frame = t.window.frame, let d = display(id: t.displayID) else { continue }
+            let v = d.visible
+            var f = frame
+            f.width = min(f.width, v.width)
+            f.height = min(f.height, v.height)
+            f.x = min(max(f.x, v.minX), v.maxX - f.width)
+            f.y = min(max(f.y, v.minY), v.maxY - f.height)
+            if !f.isApproximatelyEqual(to: frame) { t.window.setFrame(f) }
+            animator.invalidate(id)
+        }
     }
 
     var onOverviewRequested: (() -> Void)?
@@ -748,7 +781,7 @@ final class WindowManager: NSObject {
         var displayInfo: [[String: Any]] = []
         for d in displays {
             let strip = strips[d.id] ?? Strip()
-            let planned = LayoutEngine.frames(for: strip, viewport: d.visible, settings: config.layout,
+            let planned = LayoutEngine.frames(for: strip, viewport: area(d), settings: config.layout,
                                               parking: d.parking(among: displays)).mapValues(\.rounded)
             let columns: [[String: Any]] = strip.columns.map { col in
                 [

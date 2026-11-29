@@ -6,7 +6,7 @@ public enum Action: String, CaseIterable, Codable, Sendable {
     case focusColumn1, focusColumn2, focusColumn3, focusColumn4, focusColumn5
     case focusColumn6, focusColumn7, focusColumn8, focusColumn9
     case moveLeft, moveRight, moveUp, moveDown, moveToFirst, moveToLast
-    case cycleWidth, cycleWidthBackward, growWidth, shrinkWidth, equalizeStack
+    case cycleWidth, cycleWidthBackward, growWidth, shrinkWidth, fillScreen, equalizeStack
     case stack, unstack
     case fullView, snapBack, center, toggleFloat
     case overview
@@ -30,7 +30,7 @@ public enum Action: String, CaseIterable, Codable, Sendable {
             return .navigate
         case .moveLeft, .moveRight, .moveUp, .moveDown, .moveToFirst, .moveToLast:
             return .arrange
-        case .cycleWidth, .cycleWidthBackward, .growWidth, .shrinkWidth, .equalizeStack, .stack, .unstack:
+        case .cycleWidth, .cycleWidthBackward, .growWidth, .shrinkWidth, .fillScreen, .equalizeStack, .stack, .unstack:
             return .size
         case .fullView, .snapBack, .center, .toggleFloat, .overview:
             return .view
@@ -68,6 +68,7 @@ public enum Action: String, CaseIterable, Codable, Sendable {
         case .cycleWidthBackward: return "Cycle width backwards"
         case .growWidth: return "Make wider"
         case .shrinkWidth: return "Make narrower"
+        case .fillScreen: return "Fill the screen (full width)"
         case .equalizeStack: return "Equal heights in stack"
         case .stack: return "Stack onto window on the left"
         case .unstack: return "Take window out of stack"
@@ -128,7 +129,8 @@ public enum Action: String, CaseIterable, Codable, Sendable {
             .fullView: "ctrl+opt+z",
             .snapBack: "ctrl+opt+e",
             .center: "ctrl+opt+c",
-            .toggleFloat: "ctrl+opt+f",
+            .fillScreen: "ctrl+opt+f",
+            .toggleFloat: "ctrl+opt+shift+f",
             .overview: "ctrl+opt+o",
             .focusNextDisplay: "ctrl+opt+.",
             .focusPreviousDisplay: "ctrl+opt+,",

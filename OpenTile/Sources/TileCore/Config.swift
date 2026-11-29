@@ -33,6 +33,54 @@ extension LayoutSettings: Codable {
     }
 }
 
+/// Space to keep free along each edge of the screen (for a widget strip, a second
+/// bar…). Windows in the row stop short of it.
+public struct Insets: Codable, Equatable, Sendable {
+    public var top: Double
+    public var left: Double
+    public var bottom: Double
+    public var right: Double
+
+    public init(top: Double = 0, left: Double = 0, bottom: Double = 0, right: Double = 0) {
+        self.top = top
+        self.left = left
+        self.bottom = bottom
+        self.right = right
+    }
+
+    enum CodingKeys: String, CodingKey { case top, left, bottom, right }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func side(_ k: CodingKeys) -> Double { min(max(c.value(k, 0.0), 0), 800) }
+        self.init(top: side(.top), left: side(.left), bottom: side(.bottom), right: side(.right))
+    }
+
+    public var isZero: Bool { top == 0 && left == 0 && bottom == 0 && right == 0 }
+}
+
+extension Rect {
+    /// This rect with `insets` taken off its edges (never smaller than 200 × 150).
+    public func inset(by insets: Insets) -> Rect {
+        let w = max(200, width - insets.left - insets.right)
+        let h = max(150, height - insets.top - insets.bottom)
+        return Rect(x: x + min(insets.left, width - w), y: y + min(insets.top, height - h), width: w, height: h)
+    }
+}
+
+/// Light, Dark or following the Mac, for OpenTile's own windows.
+public enum AppearanceMode: String, Codable, CaseIterable, Sendable {
+    case automatic, light, dark
+
+    public var title: String {
+        switch self {
+        case .automatic: return "Automatic"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+}
+
 public struct FocusRingSettings: Codable, Equatable, Sendable {
     /// The orange default used by OpenTile 0.1; migrated to `accent`.
     public static let legacyDefaultColor = "#E8774A"
@@ -210,6 +258,12 @@ public struct Config: Codable, Equatable, Sendable {
     public var minimap = MinimapSettings()
     public var animation = AnimationSettings()
     public var gesture = GestureSettings()
+    /// Space kept free along the screen edges.
+    public var reservedSpace = Insets()
+    /// The modifiers every default shortcut starts with (⌃⌥, ⌥ or ⌘⌥).
+    public var shortcutPrefix: Set<Modifier> = [.control, .option]
+    /// Light, Dark or Automatic for OpenTile's own windows.
+    public var appearance: AppearanceMode = .automatic
     public var appRules: [AppRule] = AppRule.defaults
     /// Action raw value → shortcut string. Missing means "use the default";
     /// an empty string means "switched off".
@@ -220,7 +274,11 @@ public struct Config: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case layout, widthPresets, widthStep, newWindowWidth, wrapFocus, adoptManualResize, rememberOrder
         case focusRing, minimap, animation, gesture, appRules, shortcuts
+        case reservedSpace, shortcutPrefix, appearance
     }
+
+    /// The prefixes offered in Settings.
+    public static let prefixChoices: [Set<Modifier>] = [[.control, .option], [.option], [.command, .option]]
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -238,6 +296,10 @@ public struct Config: Codable, Equatable, Sendable {
         minimap = c.value(.minimap, d.minimap)
         animation = c.value(.animation, d.animation)
         gesture = c.value(.gesture, d.gesture)
+        reservedSpace = c.value(.reservedSpace, d.reservedSpace)
+        let prefix = c.value(.shortcutPrefix, d.shortcutPrefix)
+        shortcutPrefix = prefix.subtracting([.shift]).isEmpty ? d.shortcutPrefix : prefix.subtracting([.shift])
+        appearance = c.value(.appearance, d.appearance)
         appRules = Config.decodeRules(c) ?? d.appRules
         shortcuts = c.value(.shortcuts, d.shortcuts)
     }
@@ -273,6 +335,9 @@ public struct Config: Codable, Equatable, Sendable {
         try c.encode(minimap, forKey: .minimap)
         try c.encode(animation, forKey: .animation)
         try c.encode(gesture, forKey: .gesture)
+        try c.encode(reservedSpace, forKey: .reservedSpace)
+        try c.encode(shortcutPrefix.sorted(), forKey: .shortcutPrefix)
+        try c.encode(appearance, forKey: .appearance)
         try c.encode(appRules, forKey: .appRules)
         try c.encode(shortcuts, forKey: .shortcuts)
     }
@@ -281,8 +346,16 @@ public struct Config: Codable, Equatable, Sendable {
 
     /// The effective shortcut for an action (user override, else default), nil when off.
     public func combo(for action: Action) -> KeyCombo? {
-        let raw = shortcuts[action.rawValue] ?? Action.defaultShortcuts[action] ?? ""
-        return KeyCombo(string: raw)
+        if let raw = shortcuts[action.rawValue] { return KeyCombo(string: raw) }
+        return defaultCombo(for: action)
+    }
+
+    /// The built-in shortcut, starting with the chosen prefix instead of ⌃⌥.
+    public func defaultCombo(for action: Action) -> KeyCombo? {
+        guard let raw = Action.defaultShortcuts[action], var combo = KeyCombo(string: raw) else { return nil }
+        combo.modifiers.subtract([.control, .option])
+        combo.modifiers.formUnion(shortcutPrefix.isEmpty ? [.control, .option] : shortcutPrefix)
+        return combo
     }
 
     /// Sets (or with nil, switches off) the shortcut of an action.

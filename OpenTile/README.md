@@ -27,7 +27,7 @@ along the row with a shortcut or a swipe. Think PaperWM or niri, as a native Mac
 |---|---|
 | **Move around** | ⌃⌥ ← → focus left/right · ⌃⌥ ↑ ↓ within a stack · ⌃⌥ 1–9 jump to a window · ⌃⌥ Home/End |
 | **Rearrange** | ⌃⌥⇧ ← → move a window along the row · ⌃⌥⇧ Home/End send it to either end |
-| **Resize** | ⌃⌥ R cycles ⅓ · ½ · ⅔ · full (⌃⌥⇧ R backwards) · ⌃⌥ − / = narrower/wider · drag an edge and the row adopts the width |
+| **Resize** | ⌃⌥ R cycles ⅓ · ½ · ⅔ · full (⌃⌥⇧ R backwards) · ⌃⌥ F fills the screen · ⌃⌥ − / = narrower/wider · drag an edge and the row adopts the width |
 | **Swipe** | Scroll with ⌃⌥ held (trackpad or mouse wheel) to slide the row; the window nearest the middle takes focus when you stop |
 | **Stack** | ⌃⌥ S stacks a window onto the one on its left · ⌃⌥⇧ S takes it back out · ⌃⌥⇧ = equal heights |
 | **Full view** | ⌃⌥ Z grows the focused window to the whole screen; press again and it slides back into its spot |
@@ -36,7 +36,9 @@ along the row with a shortcut or a swipe. Think PaperWM or niri, as a native Mac
 | **Focus ring** | A thin outline in your macOS accent colour around the focused window. It sits just above that window, so anything you open on top covers it. Colour, thickness and radius are adjustable |
 | **Minimap** | A small map of the row at the bottom of the screen while you move around |
 | **Two screens** | One row per display · ⌃⌥ , / . to switch screens · ⌃⌥⇧ , / . to send a window across. Windows never spill onto the neighbouring screen |
+| **Reserved space** | Keep room along any edge of the screen for a widget strip or a second bar; windows stop short of it |
 | **App Rules** | Per app: tile, float, or **one column**, where every new window opens under the previous one at a height you choose. Rules can also set a width or match on window title |
+| **Light, Dark or Automatic** | OpenTile's own windows follow your choice |
 | **Pick your own keys** | Settings › Shortcuts: click an action and press new keys, or switch it off. If the keys already belong to another OpenTile action or to macOS, you're told which **before** anything is saved |
 
 ### Extras beyond TileMyMac
@@ -44,12 +46,18 @@ along the row with a shortcut or a swipe. Think PaperWM or niri, as a native Mac
 * **Free and open source (MIT).** Read the code, change it, ship it.
 * **Overview** (⌃⌥ O): every window in the row as a card. Pick one with the arrow keys or a click.
 * **Scroll modes**: scroll just enough, always center, or center only when off screen. ⌃⌥ C centers on demand.
-* **Float any window** (⌃⌥ F) without writing a rule.
+* **Float any window** (⌃⌥⇧ F) without writing a rule.
+* **Guided setup**: the Welcome window checks your Mac (permission, Stage Manager, separate Spaces, launch at login) and has a practice list for the five shortcuts you need.
+* **One-click shortcut style**: start every shortcut with ⌃⌥, ⌥ or ⌘⌥.
+* **Back to normal any time**: pausing or quitting brings every window back on screen.
 * **Remembers your row**: the order survives restarting OpenTile or the Mac.
 * **Pause tiling** (⌃⌥ P) when you need a free-form desktop for a moment.
 * **Scriptable**: a URL scheme and a CLI for Raycast, Alfred, Shortcuts, Keyboard Maestro and skhd.
 * **Plain-text config**: everything in Settings is also in `~/Library/Application Support/OpenTile/config.json`. You can edit it, keep it in your dotfiles, and reload it from the menu. Bad values fall back to their defaults instead of breaking anything.
 * **Launch at login** toggle.
+
+OpenTile is written from scratch. If you prefer a config-file tool, Paneru
+(also MIT) is another open-source scrolling window manager for macOS.
 
 ## Install
 
