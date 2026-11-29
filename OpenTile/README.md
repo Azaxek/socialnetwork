@@ -1,6 +1,10 @@
 # OpenTile
 
-A free, open-source **scrolling tiling window manager for macOS** (13 Ventura and later).
+**Free and open source (MIT)** · macOS 13 Ventura and later
+
+OpenTile is an open-source **scrolling tiling window manager for macOS**, modelled on
+[TileMyMac](https://tilemymac.app). It keeps the same idea and adds more on top. All
+the code is here to read, change and share.
 
 Your windows sit side by side in one long row that is wider than the screen. Open an
 app and it lands right after the window you're using. Nothing else changes size. Glide
@@ -31,9 +35,9 @@ along the row with a shortcut or a swipe. Think PaperWM or niri, as a native Mac
 | **App Rules** | Per app: tile, float, or **one column**, where every new window opens under the previous one at a height you choose. Rules can also set a width or match on window title |
 | **Pick your own keys** | Settings › Shortcuts: click an action and press new keys, or switch it off. If the keys already belong to another OpenTile action or to macOS, you're told which **before** anything is saved |
 
-### Extras compared with the paid app
+### Extras beyond TileMyMac
 
-* **Free and MIT-licensed.** Read the code, change it, ship it.
+* **Free and open source (MIT).** Read the code, change it, ship it.
 * **Overview** (⌃⌥ O): every window in the row as a card. Pick one with the arrow keys or a click.
 * **Scroll modes**: scroll just enough, always center, or center only when off screen. ⌃⌥ C centers on demand.
 * **Float any window** (⌃⌥ F) without writing a rule.
@@ -46,14 +50,14 @@ along the row with a shortcut or a swipe. Think PaperWM or niri, as a native Mac
 ## Install
 
 ```bash
-git clone <this repo> && cd OpenTile
+git clone https://github.com/Azaxek/OpenTile.git && cd OpenTile
 scripts/build-app.sh            # or --universal for Intel + Apple silicon
 cp -R build/OpenTile.app /Applications/
 open /Applications/OpenTile.app
 ```
 
-Requires the Xcode command-line tools (Swift 5.9+). Each CI run also uploads a zipped,
-ad-hoc-signed `OpenTile.app` as a build artifact.
+Requires the Xcode command-line tools (Swift 5.9+). Add `--dev` while hacking on
+OpenTile so macOS keeps the Accessibility permission across rebuilds.
 
 On first launch macOS asks you to allow OpenTile under **System Settings › Privacy &
 Security › Accessibility**. OpenTile starts tiling as soon as you tick it. (When you
